@@ -1,0 +1,29 @@
+# Excel temporary files
+~$*
+*.tmp
+*.bak
+
+# Simulation outputs
+results/
+output/
+
+# Python
+__pycache__/
+.venv/
+*.pyc
+
+# IDE settings
+.vscode/
+.idea/
+
+# Windows files
+Thumbs.db
+desktop.ini
+
+# Credentials
+.env
+
+# VBA backup files
+*.bas.bak
+*.cls.bak
+*.frm.bak

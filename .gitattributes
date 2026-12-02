@@ -1,0 +1,18 @@
+# Excel binary files
+*.xlsm binary
+*.xlsx binary
+*.xls binary
+
+# VBA source files
+*.bas text eol=crlf
+*.cls text eol=crlf
+*.frm text eol=crlf
+*.frx binary
+
+# Documentation
+*.md text eol=lf
+
+# Scripts
+*.ps1 text eol=crlf
+*.py text eol=lf
+*.json text eol=lf
