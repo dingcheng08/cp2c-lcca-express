@@ -5,7 +5,7 @@
 
 # Simulation outputs
 results/
-output/
+# output/
 
 # Python
 __pycache__/
