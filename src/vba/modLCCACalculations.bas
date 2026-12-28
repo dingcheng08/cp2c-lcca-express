@@ -82,6 +82,7 @@ Public Sub AddNextScenario()
     Dim savedEvents As Boolean
     Dim savedScreen As Boolean
     Dim appStateSaved As Boolean
+    Dim savedCopyObjects As Boolean
 
     On Error GoTo Failed
     Set wi = ThisWorkbook.Worksheets(INPUT_SHEET)
@@ -120,12 +121,23 @@ Public Sub AddNextScenario()
     ' Buttons are still here if the last scenario's columns were deleted by hand.
     HideScenarioButtons wi, destinationStartCol
 
-    ' Copy cells only, so sheet buttons and shapes do not get duplicated.
+    ' Copy cells only, so sheet buttons and shapes do not get duplicated. Deleting a copied
+    ' button afterwards is not enough: Mac Excel refuses to delete the copy of the Add Scenario
+    ' button while its macro runs.
     Set sourceBlock = wi.Range(wi.Cells(1, sourceStartCol), _
                                wi.Cells(LAST_DATA_ROW, sourceStartCol + INPUT_BLOCK_WIDTH - 1))
+    savedCopyObjects = SetCopyObjectsWithCells(False)
     sourceBlock.Copy Destination:=wi.Cells(1, destinationStartCol)
+    SetCopyObjectsWithCells savedCopyObjects
+    Application.CutCopyMode = False
 
-    ' Remove copied form buttons from the destination block only.
+    ' Number the new scenario straight away. The copy carries Scenario 1's title, which would
+    ' stay if a later step failed.
+    wi.Cells(7, destinationStartCol + 3).Value2 = "Scenario " & CStr(scenarioIndex + 1)
+    wi.Cells(8, destinationStartCol + 7).ClearContents
+    wi.Cells(10, destinationStartCol + 7).ClearContents
+
+    ' Remove any copied form buttons from the destination block only.
     DeleteFormButtonsInScenarioBlock wi, destinationStartCol
 
     For i = 0 To INPUT_BLOCK_WIDTH - 1
@@ -145,11 +157,6 @@ Public Sub AddNextScenario()
     wi.Range(wi.Cells(FIRST_DATA_ROW, destinationStartCol + 4), _
              wi.Cells(LAST_DATA_ROW, destinationStartCol + 8)).ClearContents
 
-    wi.Cells(7, destinationStartCol + 3).Value2 = "Scenario " & CStr(scenarioIndex + 1)
-    wi.Cells(8, destinationStartCol + 7).ClearContents
-    wi.Cells(10, destinationStartCol + 7).ClearContents
-    Application.CutCopyMode = False
-
     RestoreApplicationState savedEvents, savedScreen
     RecalculateAllScenarios
     If Not mLastCalculationSucceeded Then _
@@ -166,7 +173,10 @@ Public Sub AddNextScenario()
 
 Failed:
     Application.CutCopyMode = False
-    If appStateSaved Then RestoreApplicationState savedEvents, savedScreen
+    If appStateSaved Then
+        SetCopyObjectsWithCells savedCopyObjects
+        RestoreApplicationState savedEvents, savedScreen
+    End If
     MsgBox "Scenario was not added: " & Err.Description, vbExclamation, "Add Scenario"
 End Sub
 
@@ -204,19 +214,39 @@ Private Sub DeleteFormButtonsInScenarioBlock(ByVal wi As Worksheet, ByVal firstC
 
     For i = wi.Shapes.Count To 1 Step -1
         Set shp = wi.Shapes(i)
-        If shp.Type = msoFormControl Then
-            ' Buttons only. The dropdown arrow Excel shows on a Treatment cell is also a form
-            ' control, and reading its TopLeftCell raises an error.
-            ' Hidden buttons are the spare scenario buttons, which are kept.
-            If shp.FormControlType = xlButtonControl And shp.Visible Then
-                If shp.TopLeftCell.Column >= firstCol _
-                   And shp.TopLeftCell.Column <= firstCol + INPUT_BLOCK_WIDTH - 1 Then
-                    shp.Delete
-                End If
-            End If
-        End If
+        If IsCopiedScenarioButton(shp, firstCol) Then DeleteShape shp
     Next i
 End Sub
+
+' A button Excel will not delete is left alone rather than stopping the macro.
+Private Sub DeleteShape(ByVal shp As Shape)
+    On Error Resume Next
+    shp.Delete
+End Sub
+
+' Returns the previous setting. Leaves it unchanged if this Excel does not support it.
+Private Function SetCopyObjectsWithCells(ByVal copyObjects As Boolean) As Boolean
+    On Error Resume Next
+    SetCopyObjectsWithCells = Application.CopyObjectsWithCells
+    Application.CopyObjectsWithCells = copyObjects
+End Function
+
+' A visible button in the block, such as the copy of Scenario 1's Add Scenario button. Hidden
+' buttons are the spare scenario buttons, which are kept.
+Private Function IsCopiedScenarioButton(ByVal shp As Shape, ByVal firstCol As Long) As Boolean
+    ' The dropdown arrow Excel shows on a Treatment cell is also a form control, and reading
+    ' its properties can raise an error (on Mac even FormControlType). Such shapes are skipped.
+    On Error GoTo NotAButton
+    If shp.Type <> msoFormControl Then Exit Function
+    If shp.FormControlType <> xlButtonControl Then Exit Function
+    If Not shp.Visible Then Exit Function
+    IsCopiedScenarioButton = shp.TopLeftCell.Column >= firstCol _
+                             And shp.TopLeftCell.Column <= firstCol + INPUT_BLOCK_WIDTH - 1
+    Exit Function
+
+NotAButton:
+    IsCopiedScenarioButton = False
+End Function
 
 Public Sub RemoveInternalCalculationsSheet()
     Dim wi As Worksheet
