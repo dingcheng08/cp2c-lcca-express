@@ -114,6 +114,7 @@ Public Sub AddNextScenario()
 
     savedEvents = Application.EnableEvents
     savedScreen = Application.ScreenUpdating
+    savedCopyObjects = SetCopyObjectsWithCells(False)
     appStateSaved = True
     Application.EnableEvents = False
     Application.ScreenUpdating = False
@@ -126,7 +127,6 @@ Public Sub AddNextScenario()
     ' button while its macro runs.
     Set sourceBlock = wi.Range(wi.Cells(1, sourceStartCol), _
                                wi.Cells(LAST_DATA_ROW, sourceStartCol + INPUT_BLOCK_WIDTH - 1))
-    savedCopyObjects = SetCopyObjectsWithCells(False)
     sourceBlock.Copy Destination:=wi.Cells(1, destinationStartCol)
     SetCopyObjectsWithCells savedCopyObjects
     Application.CutCopyMode = False
@@ -213,10 +213,19 @@ Private Sub DeleteFormButtonsInScenarioBlock(ByVal wi As Worksheet, ByVal firstC
     Dim shp As Shape
 
     For i = wi.Shapes.Count To 1 Step -1
-        Set shp = wi.Shapes(i)
-        If IsCopiedScenarioButton(shp, firstCol) Then DeleteShape shp
+        Set shp = ShapeOrNothing(wi, i)
+        If Not shp Is Nothing Then
+            If IsCopiedScenarioButton(shp, firstCol) Then DeleteShape shp
+        End If
     Next i
 End Sub
+
+' While a Treatment cell is selected, Mac Excel counts its dropdown arrow in Shapes.Count, but
+' asking for that shape fails with "The index into the specified collection is out of bounds".
+Private Function ShapeOrNothing(ByVal wi As Worksheet, ByVal shapeIndex As Long) As Shape
+    On Error Resume Next
+    Set ShapeOrNothing = wi.Shapes(shapeIndex)
+End Function
 
 ' A button Excel will not delete is left alone rather than stopping the macro.
 Private Sub DeleteShape(ByVal shp As Shape)
